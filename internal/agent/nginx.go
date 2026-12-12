@@ -37,6 +37,7 @@ const DefaultResolver = "127.0.0.11"
 // сертификата отличается от домена, когда тот закрыт wildcard'ом зоны.
 type nginxEndpoint struct {
 	Endpoint
+	GitLabPAT bool
 	// OAuthPort — процесс, у которого спрашивают про сессию. Ноль
 	// означает открытый эндпоинт.
 	OAuthPort int
@@ -144,6 +145,7 @@ func RenderNginxConfig(w io.Writer, cfg *Config) error {
 	for i, e := range cfg.Endpoints {
 		ne := nginxEndpoint{
 			Endpoint:    e,
+			GitLabPAT:   cfg.OAuth.GitLabPAT,
 			OAuthPort:   authPort[e.Domain],
 			ServePort:   serve[e.Domain],
 			GroupsQuery: groups[e.Domain],

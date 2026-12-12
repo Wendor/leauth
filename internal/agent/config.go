@@ -39,6 +39,7 @@ func (d Duration) Duration() time.Duration { return time.Duration(d) }
 
 // OAuthConfig — реквизиты GitLab, общие для всех эндпоинтов прокси.
 type OAuthConfig struct {
+	GitLabPAT    bool   `yaml:"gitlab_pat"`
 	Issuer       string `yaml:"issuer"`
 	ClientID     string `yaml:"client_id"`
 	ClientSecret string `yaml:"client_secret"`

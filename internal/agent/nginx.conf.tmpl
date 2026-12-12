@@ -23,7 +23,12 @@ http {
         default upgrade;
         ''      close;
     }
-{{range .Endpoints}}{{if .UpstreamAuthHeader}}
+{{range .Endpoints}}{{if and .GitLabPAT .OAuthPort}}
+    map $http_x_leauth_token $auth_backend_{{.Index}} {
+        ""      "http://127.0.0.1:{{.OAuthPort}}/oauth2/auth{{.GroupsQuery}}";
+        default "http://unix:/run/leauth-pat.sock:/{{.Index}}";
+    }
+{{end}}{{if .UpstreamAuthHeader}}
     # Реквизиты бэкенда подставляются, только когда клиент не прислал
     # своих: под тем же адресом может жить машинный интерфейс со своими
     # токенами, и затирать их нельзя.
@@ -72,6 +77,7 @@ http {
         # «?» и «&» разрезал бы строку запроса.
         location /oauth2/ {
             proxy_pass http://127.0.0.1:{{.ServePort}};
+            proxy_set_header X-Leauth-Token "";
 
             proxy_set_header Host                    $host;
             proxy_set_header X-Real-IP               $remote_addr;
@@ -90,6 +96,7 @@ http {
         # это выглядит как «нажал, и ничего не произошло».
         location = /oauth2/sign_out {
             proxy_pass http://127.0.0.1:{{.ServePort}};
+            proxy_set_header X-Leauth-Token "";
 
             proxy_set_header Host                    $host;
             proxy_set_header X-Real-IP               $remote_addr;
@@ -109,7 +116,12 @@ http {
         location = /oauth2/auth {
             internal;
 
+{{if .GitLabPAT}}
+            proxy_pass $auth_backend_{{.Index}};
+            proxy_set_header X-Leauth-Token $http_x_leauth_token;
+{{else}}
             proxy_pass http://127.0.0.1:{{.OAuthPort}}/oauth2/auth{{.GroupsQuery}};
+{{end}}
 
             proxy_set_header Host              $host;
             proxy_set_header X-Real-IP         $remote_addr;
@@ -191,6 +203,7 @@ http {
 {{- define "proxy"}}
             set $upstream {{.Upstream}};
             proxy_pass $upstream$request_uri;
+            proxy_set_header X-Leauth-Token "";
 {{if .UpstreamAuthHeader}}
             proxy_set_header Authorization {{.AuthVar}};
 {{end}}

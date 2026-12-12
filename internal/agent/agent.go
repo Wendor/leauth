@@ -126,6 +126,11 @@ func (a *Agent) Bootstrap(ctx context.Context) error {
 
 	// oauth2-proxy поднимается до nginx: пока он не отвечает, закрытые
 	// эндпоинты возвращают ошибку, а не пускают без авторизации.
+	if a.cfg.OAuth.GitLabPAT && a.cfg.hasOAuth() {
+		if err := startPAT(ctx, a.cfg); err != nil {
+			return err
+		}
+	}
 	StartOAuthProxies(ctx, a.cfg)
 
 	stopped, err := a.nginx.Start(ctx)
