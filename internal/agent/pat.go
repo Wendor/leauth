@@ -77,7 +77,7 @@ func patHandler(c *Config, client *http.Client) http.Handler {
 			var groups []struct {
 				Path string `json:"full_path"`
 			}
-			if !get(fmt.Sprintf("groups?min_access_level=5&per_page=100&page=%d", page), &groups) {
+			if !get(fmt.Sprintf("groups?min_access_level=10&per_page=100&page=%d", page), &groups) {
 				w.WriteHeader(http.StatusForbidden)
 				return
 			}

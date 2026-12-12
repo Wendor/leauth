@@ -18,7 +18,7 @@ func TestGitLabPAT(t *testing.T) {
 		case "/api/v4/user":
 			fmt.Fprint(w, `{"id":42,"username":"alex","state":"active"}`)
 		case "/api/v4/groups":
-			if r.URL.Query().Get("min_access_level") != "5" {
+			if r.URL.Query().Get("min_access_level") != "10" {
 				t.Error("membership filter missing")
 			}
 			if r.URL.Query().Get("page") == "1" {
