@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"os"
 	"slices"
@@ -64,6 +65,8 @@ type EndpointOAuth struct {
 	// Нужны там, где по одному адресу живут и страница для человека, и
 	// машинный интерфейс: браузерный вход клиент с токеном не переживёт.
 	SkipPaths []string `yaml:"skip_paths"`
+	// SkipIPs — адреса и сети, которым разрешён доступ без входа.
+	SkipIPs []string `yaml:"skip_ips"`
 }
 
 // UpstreamAuth — реквизиты, с которыми прокси ходит на бэкенд. Нужны
@@ -250,6 +253,11 @@ func (c *Config) Validate() error {
 			}
 		}
 		if e.OAuth != nil {
+			for _, ip := range e.OAuth.SkipIPs {
+				if !validSkipIP(ip) {
+					problems = append(problems, fmt.Sprintf("%s: недопустимый IP или CIDR в skip_ips %q", where, ip))
+				}
+			}
 			problems = append(problems, skipPathProblems(where, e.OAuth.SkipPaths)...)
 		}
 		if u := e.UpstreamAuth; u != nil {
@@ -440,4 +448,14 @@ func validCookieSecret(s string) bool {
 	// Декодировать не вышло или вышла негодная длина — oauth2-proxy
 	// в этом месте берёт строку как есть.
 	return slices.Contains(sizes, len(s))
+}
+
+// nginx округляет сети с ненулевой хостовой частью. Такая опечатка
+// могла бы открыть доступ большему числу клиентов, чем ожидалось.
+func validSkipIP(value string) bool {
+	if addr, err := netip.ParseAddr(value); err == nil {
+		return addr.Zone() == "" && !addr.Is4In6()
+	}
+	prefix, err := netip.ParsePrefix(value)
+	return err == nil && prefix.Bits() > 0 && prefix == prefix.Masked() && !prefix.Addr().Is4In6()
 }

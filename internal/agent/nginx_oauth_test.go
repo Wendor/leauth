@@ -264,3 +264,33 @@ func TestRenderSignOutRedirectsToRoot(t *testing.T) {
 		}
 	})
 }
+
+func TestOAuthSkipIPs(t *testing.T) {
+	cfg := oauthConfig()
+	cfg.Server, cfg.Name = "https://leauth.example.com", "srv-01"
+	cfg.Endpoints[1].OAuth = &EndpointOAuth{}
+	for _, ip := range []string{"", "all", "192.0.2.1; allow all", "192.0.2.1/24", "0.0.0.0/0", "::/0", "fe80::1%en0", "::ffff:192.0.2.1"} {
+		cfg.Endpoints[0].OAuth.SkipIPs = []string{ip}
+		if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "skip_ips") {
+			t.Errorf("skip_ips %q: %v", ip, err)
+		}
+	}
+	cfg.Endpoints[0].OAuth.SkipIPs = []string{"192.0.2.1", "198.51.100.0/28", "2001:db8::1"}
+	if err := cfg.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	var sb strings.Builder
+	if err := RenderNginxConfig(&sb, cfg); err != nil {
+		t.Fatal(err)
+	}
+	out := sb.String()
+	if strings.Count(out, "satisfy any;") != 1 || strings.Count(out, "auth_request /oauth2/auth;") != 2 || !strings.Contains(out, `location / {
+            satisfy any;
+            allow 192.0.2.1;
+            allow 198.51.100.0/28;
+            allow 2001:db8::1;
+            deny all;
+            auth_request /oauth2/auth;`) {
+		t.Fatal(out)
+	}
+}

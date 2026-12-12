@@ -129,6 +129,13 @@ http {
 {{end}}{{end}}
         location / {
 {{- if .OAuthPort}}
+{{- if .OAuth.SkipIPs}}
+            satisfy any;
+{{- range .OAuth.SkipIPs}}
+            allow {{.}};
+{{- end}}
+            deny all;
+{{- end}}
             auth_request /oauth2/auth;
             error_page 401 = /oauth2/start;
 
